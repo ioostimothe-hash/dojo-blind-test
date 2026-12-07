@@ -58,11 +58,26 @@ function getGeneratedType(typeSchema, imports, currentTypeName) {
     return referencedType || "unknown";
   }
 
+  if (Array.isArray(typeSchema.allOf)) {
+    const memberTypes = typeSchema.allOf.map((subSchema) =>
+      getGeneratedType(subSchema, imports, currentTypeName)
+    );
+    return memberTypes.join(" & ");
+  }
+
   if (Array.isArray(typeSchema.oneOf)) {
     const memberTypes = typeSchema.oneOf.map((subSchema) =>
       getGeneratedType(subSchema, imports, currentTypeName)
     );
     return `(${memberTypes.join(" | ")})`;
+  }
+
+  if (Array.isArray(typeSchema.enum) && typeSchema.enum.length > 0) {
+    return typeSchema.enum
+      .map((enumValue) =>
+        typeof enumValue === "string" ? `"${enumValue}"` : String(enumValue)
+      )
+      .join(" | ");
   }
 
   switch (typeSchema.type) {
