@@ -8,45 +8,101 @@ const targetDirectory = "src/lib/spotify/model";
 
 async function generateSpotifyClient() {
   console.log("\nLaunched generate-spotify-client script");
-  console.log('Generating Spotify client from OpenApi spec file...\n')
-  await mkdir(targetDirectory, { recursive: true }); // Generate target directory
+  console.log("Generating Spotify client from OpenApi spec file...\n");
+  await mkdir(targetDirectory, { recursive: true });
 
   const schemas = openapi.components.schemas;
   const typesToGenerate = Object.keys(schemas);
 
   for (const typeName of typesToGenerate) {
     const typeSchema = schemas[typeName];
-    generateType(typeName, typeSchema);
+    await generateType(typeName, typeSchema);
   }
 }
 
-function generateType(typeName, typeSchema) {  
+async function generateType(typeName, typeSchema) {
   console.log(`Generating type ${typeName}...`);
 
   const generatedCode = getGeneratedCode(typeName, typeSchema);
 
-  writeFile(`${targetDirectory}/${typeName}.ts`, generatedCode);
+  await writeFile(`${targetDirectory}/${typeName}.ts`, generatedCode);
+}
+
+function getReferencedTypeName(ref) {
+  return ref.split("/").pop();
 }
 
 function getGeneratedCode(typeName, typeSchema) {
-  const generatedType = getGeneratedType(typeSchema);
+  const imports = new Set();
+  const generatedType = getGeneratedType(typeSchema, imports, typeName);
 
-  return `export type ${typeName} = ${generatedType};`;
+  const importStatements = Array.from(imports)
+    .map((importedType) => `import { ${importedType} } from "./${importedType}";`)
+    .join("\n");
+
+  const header = importStatements ? `${importStatements}\n\n` : "";
+
+  return `${header}export type ${typeName} = ${generatedType};\n`;
 }
 
-function getGeneratedType(typeSchema) {
-  const schemaType = typeSchema.type;
+function getGeneratedType(typeSchema, imports, currentTypeName) {
+  if (!typeSchema) {
+    return "unknown";
+  }
 
-  // TO DO: Generate typescript code from schema
-  switch (schemaType) {
+  if (typeSchema.$ref) {
+    const referencedType = getReferencedTypeName(typeSchema.$ref);
+    if (referencedType && referencedType !== currentTypeName) {
+      imports.add(referencedType);
+    }
+    return referencedType || "unknown";
+  }
+
+  if (Array.isArray(typeSchema.oneOf)) {
+    const memberTypes = typeSchema.oneOf.map((subSchema) =>
+      getGeneratedType(subSchema, imports, currentTypeName)
+    );
+    return `(${memberTypes.join(" | ")})`;
+  }
+
+  switch (typeSchema.type) {
     case "number":
     case "integer":
+      return "number";
     case "string":
+      return "string";
     case "boolean":
-    case "array":
-    case "object":
+      return "boolean";
+    case "array": {
+      if (!typeSchema.items) {
+        return "unknown[]";
+      }
+
+      const itemType = getGeneratedType(typeSchema.items, imports, currentTypeName);
+      const needsParentheses =
+        !itemType.startsWith("(") &&
+        (itemType.includes(" | ") || itemType.includes(" & "));
+
+      return needsParentheses ? `(${itemType})[]` : `${itemType}[]`;
+    }
+    case "object": {
+      if (!typeSchema.properties) {
+        return "unknown";
+      }
+
+      const requiredFields = new Set(typeSchema.required ?? []);
+      const entries = Object.entries(typeSchema.properties).map(
+        ([key, propSchema]) => {
+          const optionalToken = requiredFields.has(key) ? "" : "?";
+          const propType = getGeneratedType(propSchema, imports, currentTypeName);
+          return `  ${key}${optionalToken}: ${propType};`;
+        }
+      );
+
+      return `{\n${entries.join("\n")}\n}`;
+    }
     default:
-      return "";
+      return "unknown";
   }
 }
 

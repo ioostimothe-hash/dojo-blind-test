@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import swal from 'sweetalert';
 
 // Token Spotify temporaire
-const apiToken: string = 'update-me';
+const apiToken: string = 'BQBHZqMh58haMgt22UbGO47tH2H2k-sI7lRohiq22HOkvqGV0UODLhVg5A3P1nufhG4CCU0SljQq-1uI77fQWR-eOzxgtpuy9Bcs1IycPwRe-ru6x8Joo4NmXfBTg0VqnPhKaxvMqMANsEZsKilINLXLb4Wz3MORPfVWYcoSwoB3LcxWD4hiJueMxBv7TUE6-wXKGTKQku_IZ2TaG4EjijF2Kqox5bSQ4bzogZwhUtowbO7dxZQ46wWOzNLs-OFszGJBukArMVZlv_cRSB9XetoOW6mieXTj321xj0puP5Bfa7Os65irjoYi9HwwUhezbDv_kpwHWZKAMsqSsxpjbbIw0k_cvme7Njn5NXrae_rR0wyelCg-BbV9RSyRvAkNxXuTyOgnCwprhWqiT-BV_90bLNIcqAV1v5PHT0zDcxo';
 
 type SpotifyTrack = {
   id: string;
